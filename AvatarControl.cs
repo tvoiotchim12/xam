@@ -13,6 +13,7 @@ namespace xam
     {
         private HubConnection _hubConnection;
         private byte[] _selectedAvatarData;
+        public event Action AvatarChanged;
 
         public AvatarControl(HubConnection hubConnection)
         {
@@ -68,6 +69,7 @@ namespace xam
                 await _hubConnection.InvokeAsync("UpdateNickname", newName);
             }
 
+            AvatarChanged?.Invoke();
             Form parent = this.FindForm();
             await Toast.ShowAsync(parent, "Изменения сохранены");
         }

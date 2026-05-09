@@ -41,6 +41,15 @@ namespace xam
             _avatarControl.Location = new Point(0, 0);
             SettingPanel.Controls.Add(_avatarControl);
 
+            _avatarControl.AvatarChanged += async () =>
+            {
+                var mainForm = (main)Application.OpenForms["main"];
+                if (mainForm != null)
+                {
+                    await mainForm.SendAvatarKeyToContacts();
+                }
+            };
+
             _connectionControl = new ConnectionControl();
             _connectionControl.Location = new Point(0, 0);
             SettingPanel.Controls.Add(_connectionControl);

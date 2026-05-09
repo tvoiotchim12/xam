@@ -252,7 +252,7 @@ namespace xam
                     foreach (var chat in _myChats.ToList())
                         if (!string.IsNullOrEmpty(chat.RoomName))
                             await hubConnection.InvokeAsync("GetAvatar", chat.RoomName);
-                    string myAvatarRoomId = $"avatar_{CurrentUser.DisplayName}";
+                    string myAvatarRoomId = $"avatar_{CurrentUser.Username}";
                     if (CryptoHelper.HasKey(myAvatarRoomId))
                     {
                         foreach (var chat in _myChats)
@@ -295,7 +295,7 @@ namespace xam
                     foreach (var item in _searchResults)
                         if (item is SearchResultItem sri && sri.UserData?.Username == username) { sri.AvatarData = encryptedData; break; }
 
-                    if (username == CurrentUser.DisplayName)
+                    if (username == CurrentUser.Username)
                     {
                         CurrentUser.AvatarData = encryptedData;
                     }
@@ -314,7 +314,7 @@ namespace xam
             {
                 await hubConnection.StartAsync();
                 await hubConnection.InvokeAsync("Register", CurrentUser.DisplayName, CurrentUser.RSAPublicKey);
-                _ = hubConnection.InvokeAsync("GetAvatar", CurrentUser.DisplayName);
+                _ = hubConnection.InvokeAsync("GetAvatar", CurrentUser.Username);
                 await hubConnection.InvokeAsync("JoinRoom", "general");
 
                 _myChats.Add(new ChatItem { RoomId = "general", RoomName = "Общий чат" });
@@ -488,6 +488,21 @@ namespace xam
                 _ = hubConnection.InvokeAsync("GetAvatar", username);
                 _ = hubConnection.InvokeAsync("GetPublicKey", username);
             }));
+        }
+
+        public async Task SendAvatarKeyToContacts()
+        {
+            string myAvatarRoomId = $"avatar_{CurrentUser.Username}";
+            if (CryptoHelper.HasKey(myAvatarRoomId))
+            {
+                foreach (var chat in _myChats)
+                {
+                    if (chat.RoomId.StartsWith("private_"))
+                    {
+                        _ = hubConnection.InvokeAsync("GetPublicKey", chat.RoomName);
+                    }
+                }
+            }
         }
 
         private async Task SendFileAsync(string filePath)
