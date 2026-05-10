@@ -125,6 +125,8 @@ namespace xam
                 {
                     var (key, iv) = CryptoHelper.DecryptAESKeyWithRSA(encryptedAESKey, CurrentUser.RSAPrivateKey);
                     CryptoHelper.StoreRoomKey(roomId, new CryptoHelper.RoomKeys { Key = key, IV = iv });
+                    Debug.WriteLine($"[RoomKeyReceived] Ключ получен для комнаты {roomId}");
+
                     if (roomId.StartsWith("avatar_"))
                     {
                         string userName = roomId.Replace("avatar_", "");
@@ -139,17 +141,22 @@ namespace xam
 
             hubConnection.On<string, string>("PublicKeyReceived", async (username, publicKey) =>
             {
+                Debug.WriteLine($"[PublicKeyReceived] Получен publicKey для {username}");
+
+                // Ищем чат по Username (для личных чатов)
                 foreach (var chat in _myChats)
                 {
-                    if (chat.RoomName == username && CryptoHelper.HasKey(chat.RoomId))
+                    if (chat.Username == username && CryptoHelper.HasKey(chat.RoomId))
                     {
-                        Debug.WriteLine($"[PublicKeyReceived] Отправляем ключ аватарки для {username}");
+                        Debug.WriteLine($"[PublicKeyReceived] Отправляем ключ шифрования ЧАТА для {username}, roomId={chat.RoomId}");
                         var keys = CryptoHelper.GetRoomKeys(chat.RoomId);
                         byte[] encryptedKey = CryptoHelper.EncryptAESKeyWithRSA(keys.Key, keys.IV, publicKey);
                         await hubConnection.InvokeAsync("SendEncryptedKey", username, chat.RoomId, encryptedKey);
                         break;
                     }
                 }
+
+
                 string avatarRoomId = $"avatar_{CurrentUser.Username}";
                 Debug.WriteLine($"[PublicKeyReceived] Проверяем avatarRoomId={avatarRoomId}, HasKey={CryptoHelper.HasKey(avatarRoomId)}");
                 if (CryptoHelper.HasKey(avatarRoomId))
@@ -157,7 +164,13 @@ namespace xam
                     var keys = CryptoHelper.GetRoomKeys(avatarRoomId);
                     byte[] encryptedKey = CryptoHelper.EncryptAESKeyWithRSA(keys.Key, keys.IV, publicKey);
                     await hubConnection.InvokeAsync("SendEncryptedKey", username, avatarRoomId, encryptedKey);
+                    Debug.WriteLine($"[PublicKeyReceived] Отправлен ключ аватарки для {username}");
                 }
+            });
+
+            hubConnection.On<string>("CurrentNickname", (nickname) =>
+            {
+                CurrentUser.Nickname = nickname;
             });
 
             hubConnection.On<string, string, string, DateTime>("ReceiveRoomMessage", (roomId, senderName, encryptedMsg, sentAt) =>
@@ -195,9 +208,12 @@ namespace xam
                 {
                     foreach (var chat in _myChats)
                     {
-                        if (chat.RoomName == username)
+                        // Ищем по Username 
+                        if (chat.Username == username)
                         {
                             chat.DisplayName = newNickname;
+                            chat.RoomName = newNickname; 
+                            Debug.WriteLine($"[NicknameUpdated] {username} -> {newNickname}");
                             break;
                         }
                     }
@@ -244,22 +260,47 @@ namespace xam
                             if (json.TryGetProperty("lastMessageTime", out var timeProp))
                                 DateTime.TryParse(timeProp.GetString(), out lastTime);
 
+                            // Получаем Username собеседника 
+                            string otherUsername = null;
+                            if (json.TryGetProperty("otherUsername", out var uProp) && uProp.ValueKind == System.Text.Json.JsonValueKind.String)
+                                otherUsername = uProp.GetString();
+
                             if (!_myChats.Any(c => c.RoomId == id))
-                                _myChats.Add(new ChatItem { RoomId = id, RoomName = name, IsGroup = isGroup, LastMessageTime = lastTime });
+                            {
+                                var chatItem = new ChatItem
+                                {
+                                    RoomId = id,
+                                    RoomName = name,
+                                    DisplayName = name,
+                                    Username = otherUsername, 
+                                    IsGroup = isGroup,
+                                    LastMessageTime = lastTime
+                                };
+                                _myChats.Add(chatItem);
+                                Debug.WriteLine($"[UserChatsList] Добавлен чат: RoomId={id}, RoomName={name}, Username={otherUsername}, IsGroup={isGroup}");
+                            }
                         }
                     }
                     ShowMyChats();
                     foreach (var chat in _myChats.ToList())
-                        if (!string.IsNullOrEmpty(chat.RoomName))
-                            await hubConnection.InvokeAsync("GetAvatar", chat.RoomName);
+                    {
+                        string usernameToRequest = chat.Username ?? chat.RoomName;
+                        if (!string.IsNullOrEmpty(usernameToRequest))
+                        {
+                            Debug.WriteLine($"[UserChatsList] Запрос аватарки для {usernameToRequest}");
+                            await hubConnection.InvokeAsync("GetAvatar", usernameToRequest);
+                        }
+                    }
+
                     string myAvatarRoomId = $"avatar_{CurrentUser.Username}";
                     if (CryptoHelper.HasKey(myAvatarRoomId))
                     {
                         foreach (var chat in _myChats)
                         {
-                            if (chat.RoomId.StartsWith("private_"))
+                            if (!chat.IsGroup && !string.IsNullOrEmpty(chat.Username))
                             {
-                                _ = hubConnection.InvokeAsync("GetPublicKey", chat.RoomName);
+                                Debug.WriteLine($"[UserChatsList] Запрос publicKey для {chat.Username}");
+                                _ = hubConnection.InvokeAsync("GetPublicKey", chat.Username);
                             }
                         }
                     }
@@ -281,7 +322,11 @@ namespace xam
                 this.Invoke((Action)(() =>
                 {
                     foreach (var chat in _myChats)
-                        if (chat.RoomName == username) { chat.AvatarData = encryptedData; break; }
+                        if (chat.Username == username || (chat.Username == null && chat.RoomName == username))
+                        {
+                            chat.AvatarData = encryptedData;
+                            break;
+                        }
                     ShowMyChats();
                 }));
             });
@@ -291,7 +336,12 @@ namespace xam
                 this.Invoke((Action)(() =>
                 {
                     foreach (var chat in _myChats)
-                        if (chat.RoomName == username) { chat.AvatarData = encryptedData; break; }
+                        if (chat.Username == username || (chat.Username == null && chat.RoomName == username))
+                        {
+                            chat.AvatarData = encryptedData;
+                            Debug.WriteLine($"[AvatarReceived] Аватарка получена для {username}");
+                            break;
+                        }
                     foreach (var item in _searchResults)
                         if (item is SearchResultItem sri && sri.UserData?.Username == username) { sri.AvatarData = encryptedData; break; }
 
@@ -304,7 +354,7 @@ namespace xam
 
                     if (currentRoomName == username)
                     {
-                        var cc = _myChats.Find(c => c.RoomName == username);
+                        var cc = _myChats.Find(c => c.Username == username || (c.Username == null && c.RoomName == username));
                         if (cc?.Avatar != null) CurrentChatAvatar.Content = cc.Avatar;
                     }
                 }));
@@ -313,11 +363,11 @@ namespace xam
             try
             {
                 await hubConnection.StartAsync();
-                await hubConnection.InvokeAsync("Register", CurrentUser.DisplayName, CurrentUser.RSAPublicKey);
+                await hubConnection.InvokeAsync("Register", CurrentUser.Username, CurrentUser.RSAPublicKey);
                 _ = hubConnection.InvokeAsync("GetAvatar", CurrentUser.Username);
                 await hubConnection.InvokeAsync("JoinRoom", "general");
 
-                _myChats.Add(new ChatItem { RoomId = "general", RoomName = "Общий чат" });
+                _myChats.Add(new ChatItem { RoomId = "general", RoomName = "Общий чат", IsGroup = true });
                 ShowMyChats();
             }
             catch (Exception ex)
@@ -332,24 +382,18 @@ namespace xam
 
             string plainMessage = Messenge.Content;
 
-            // ОТЛАДКА: Показываем исходное сообщение
             Debug.WriteLine($"========== ОТПРАВКА СООБЩЕНИЯ ==========");
             Debug.WriteLine($"Исходное сообщение: '{plainMessage}'");
-            Debug.WriteLine($"Длина исходного сообщения: {plainMessage.Length} символов");
             Debug.WriteLine($"Текущая комната: {currentRoomId}");
             Debug.WriteLine($"Наличие ключа: {CryptoHelper.HasKey(currentRoomId)}");
 
             string encrypted = CryptoHelper.EncryptForRoom(plainMessage, currentRoomId);
 
-            // ОТЛАДКА: Сравниваем исходное и зашифрованное сообщение
             Debug.WriteLine($"Зашифрованное сообщение: '{encrypted}'");
-            Debug.WriteLine($"Длина зашифрованного сообщения: {encrypted.Length} символов");
 
             if (plainMessage == encrypted)
             {
-                Debug.WriteLine($"⚠️ ВНИМАНИЕ! Сообщение НЕ зашифровано! Текст остался без изменений");
-
-                // Показываем предупреждение пользователю
+                Debug.WriteLine($"⚠️ ВНИМАНИЕ! Сообщение НЕ зашифровано!");
                 MessageBox.Show(
                     "Внимание! Сообщение не зашифровано!\n\n" +
                     "Возможно, ключ для этого чата отсутствует.\n" +
@@ -361,21 +405,6 @@ namespace xam
             else
             {
                 Debug.WriteLine($"✅ Сообщение УСПЕШНО зашифровано!");
-
-                // Проверяем, что зашифрованное сообщение выглядит как Base64
-                bool looksLikeBase64 = encrypted.Length > 10 &&
-                                       encrypted.All(c => char.IsLetterOrDigit(c) || c == '+' || c == '/' || c == '=');
-
-                Debug.WriteLine($"Выглядит как Base64: {looksLikeBase64}");
-
-                if (looksLikeBase64)
-                {
-                    Debug.WriteLine($"✅ Формат шифрования корректный (Base64)");
-                }
-                else
-                {
-                    Debug.WriteLine($"⚠️ Странный формат зашифрованного сообщения (не Base64)");
-                }
             }
 
             try
@@ -437,7 +466,7 @@ namespace xam
                 foreach (var user in results)
                 {
                     if (user.Username == CurrentUser.Username) continue;
-                    bool hasChat = _myChats.Any(c => c.RoomName == (user.Nickname ?? user.Username) || c.RoomName == user.Username);
+                    bool hasChat = _myChats.Any(c => c.Username == user.Username);
                     if (!hasChat)
                         combinedResults.Add(new SearchResultItem { Type = "user", UserData = user, DisplayText = $"➕ {user.Nickname ?? user.Username} (@{user.Username}) {(user.IsOnline ? "🟢" : "⚫")}" });
                 }
@@ -471,16 +500,22 @@ namespace xam
                     }
                 }
 
-                // ТОЛЬКО создатель генерирует ключ
+                // ТОЛЬКО создатель генерирует ключ для комнаты
                 if (isCreator && !CryptoHelper.HasKey(roomId))
                 {
                     var keys = CryptoHelper.GenerateRoomKey();
                     CryptoHelper.StoreRoomKey(roomId, keys);
-                    Debug.WriteLine($"[OnPrivateChatCreated] Ключ создан создателем для {roomId}");
-
+                    Debug.WriteLine($"[OnPrivateChatCreated] Ключ создан для {roomId}");
                 }
 
-                _myChats.Add(new ChatItem { RoomId = roomId, RoomName = username, DisplayName = nickname ?? username, IsGroup = false });
+                _myChats.Add(new ChatItem
+                {
+                    RoomId = roomId,
+                    RoomName = nickname ?? username,
+                    DisplayName = nickname ?? username,
+                    Username = username, 
+                    IsGroup = false
+                });
 
                 Search.Content = "";
                 ShowMyChats();
@@ -497,9 +532,9 @@ namespace xam
             {
                 foreach (var chat in _myChats)
                 {
-                    if (chat.RoomId.StartsWith("private_"))
+                    if (!chat.IsGroup && !string.IsNullOrEmpty(chat.Username))
                     {
-                        _ = hubConnection.InvokeAsync("GetPublicKey", chat.RoomName);
+                        _ = hubConnection.InvokeAsync("GetPublicKey", chat.Username);
                     }
                 }
             }
@@ -635,11 +670,12 @@ namespace xam
         public class ChatItem
         {
             public string RoomId { get; set; }
-            public string RoomName { get; set; }
+            public string RoomName { get; set; } 
+            public string Username { get; set; }  
             public bool IsGroup { get; set; } = true;
             public string Name => DisplayName ?? RoomName;
             public string LastMessage { get; set; } = "";
-            public string DisplayName { get; set; }  
+            public string DisplayName { get; set; }
             public DateTime LastMessageTime { get; set; } = DateTime.Now;
             public bool HasUnreadMessages { get; set; } = false;
             public int UnreadCount { get; set; } = 0;
@@ -651,7 +687,12 @@ namespace xam
                 {
                     if (AvatarData != null && AvatarData.Length > 0)
                     {
-                        try { return CryptoHelper.ByteArrayToImage(CryptoHelper.DecryptAvatar(AvatarData, RoomName)); } catch { }
+                        try
+                        {
+                            string decryptTarget = IsGroup ? RoomName : (Username ?? RoomName);
+                            return CryptoHelper.ByteArrayToImage(CryptoHelper.DecryptAvatar(AvatarData, decryptTarget));
+                        }
+                        catch (Exception ex) { Debug.WriteLine($"[Avatar] ERROR: {ex.Message}"); }
                     }
                     return Properties.Resources.no_avatar;
                 }
