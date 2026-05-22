@@ -229,7 +229,8 @@
             this.SettingList.ItemRounding = 8;
             this.SettingList.Items.AddRange(new object[] {
             "Мой профиль",
-            "Подключение"});
+            "Подключение",
+            "Внешний вид"});
             this.SettingList.ItemSelectedBackgroundColor = System.Drawing.Color.DarkSlateBlue;
             this.SettingList.Location = new System.Drawing.Point(3, 1);
             this.SettingList.Name = "SettingList";
@@ -251,6 +252,7 @@
             this.Controls.Add(this.panelTitleBar);
             this.Name = "settings";
             this.Text = "Form2";
+            this.Load += new System.EventHandler(this.settings_Load);
             this.panelTitleBar.ResumeLayout(false);
             this.UpperPanel.ResumeLayout(false);
             this.cuiPanel2.ResumeLayout(false);

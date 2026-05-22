@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using CuoreUI.Controls; 
 using CuoreUI.Components; 
-namespace ChatClient
+namespace xam
 {
     public class MessageBubble : cuiPanel  
     {
@@ -13,7 +13,14 @@ namespace ChatClient
             this.AutoSize = false;
             this.Padding = new Padding(8);
             this.Margin = new Padding(5);
-            this.PanelColor = isOwnMessage ? Color.SlateBlue : Color.MediumSlateBlue;
+            if (xam.ThemePalette.HasCustomTheme)
+            {
+                this.PanelColor = isOwnMessage ? xam.ThemePalette.OwnMessageColor : xam.ThemePalette.OtherMessageColor;
+            }
+            else
+            {
+                this.PanelColor = isOwnMessage ? Color.SlateBlue : Color.MediumSlateBlue;
+            }
             this.Rounding = new Padding(8, 8, 8, 8);
             int currentY = 6;
 

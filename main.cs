@@ -25,6 +25,7 @@ namespace xam
         private System.Windows.Forms.Timer _searchTimer;
         private List<object> _searchResults = new List<object>();
         private List<ChatItem> _myChats = new List<ChatItem>();
+        private bool _isReconnecting = false;
 
 
         public main()
@@ -79,19 +80,55 @@ namespace xam
 
         private async void main_Load(object sender, EventArgs e)
         {
+            if (Properties.Settings.Default.HasCustomTheme)
+            {
+                int savedColor = Properties.Settings.Default.AppThemeColor;
+                ThemePalette.SetDynamicTheme(Color.FromArgb(savedColor));
+                this.ApplyTheme();
+            }
+            if (!string.IsNullOrEmpty(Properties.Settings.Default.AppFontName))
+            {
+                ThemePalette.ApplyGlobalFont(Properties.Settings.Default.AppFontName, 9f);
+            }
             await ConnectToServer();
         }
 
         private async Task ConnectToServer()
         {
+            string host = Properties.Settings.Default.ServerHost ?? "localhost";
+            string port = Properties.Settings.Default.ServerPort ?? "5001";
+            bool checkCert = Properties.Settings.Default.CheckCertificate;
+            bool useProxy = Properties.Settings.Default.UseProxy;
+            string proxyHost = Properties.Settings.Default.ProxyHost;
+            string proxyPort = Properties.Settings.Default.ProxyPort;
+            string proxyUser = Properties.Settings.Default.ProxyUser;
+            string proxyPass = Properties.Settings.Default.ProxyPass;
+
+            string serverUrl = $"https://{host}:{port}/chathub";
+
             hubConnection = new HubConnectionBuilder()
-                .WithUrl("https://localhost:5001/chathub", options =>
+                .WithUrl(serverUrl, options =>
                 {
                     options.HttpMessageHandlerFactory = handler =>
                     {
                         if (handler is HttpClientHandler clientHandler)
                         {
-                            clientHandler.ServerCertificateCustomValidationCallback = (sender, cert, chain, sslPolicyErrors) => true;
+                            if (!checkCert)
+                                clientHandler.ServerCertificateCustomValidationCallback =
+                                    (sender, cert, chain, sslPolicyErrors) => true;
+                            if (useProxy && !string.IsNullOrEmpty(proxyHost))
+                            {
+                                clientHandler.Proxy = new System.Net.WebProxy
+                                {
+                                    Address = new Uri($"http://{proxyHost}:{proxyPort}"),
+                                    BypassProxyOnLocal = false,
+                                    UseDefaultCredentials = false,
+                                    Credentials = !string.IsNullOrEmpty(proxyUser)
+                                        ? new System.Net.NetworkCredential(proxyUser, proxyPass)
+                                        : null
+                                };
+                                clientHandler.UseProxy = true;
+                            }
                         }
                         return handler;
                     };
@@ -143,7 +180,6 @@ namespace xam
             {
                 Debug.WriteLine($"[PublicKeyReceived] Получен publicKey для {username}");
 
-                // Ищем чат по Username (для личных чатов)
                 foreach (var chat in _myChats)
                 {
                     if (chat.Username == username && CryptoHelper.HasKey(chat.RoomId))
@@ -156,7 +192,6 @@ namespace xam
                     }
                 }
 
-
                 string avatarRoomId = $"avatar_{CurrentUser.Username}";
                 Debug.WriteLine($"[PublicKeyReceived] Проверяем avatarRoomId={avatarRoomId}, HasKey={CryptoHelper.HasKey(avatarRoomId)}");
                 if (CryptoHelper.HasKey(avatarRoomId))
@@ -168,11 +203,6 @@ namespace xam
                 }
             });
 
-            hubConnection.On<string>("CurrentNickname", (nickname) =>
-            {
-                CurrentUser.Nickname = nickname;
-            });
-
             hubConnection.On<string, string, string, DateTime>("ReceiveRoomMessage", (roomId, senderName, encryptedMsg, sentAt) =>
             {
                 this.Invoke((Action)(() =>
@@ -181,7 +211,7 @@ namespace xam
                     if (roomId == currentRoomId)
                     {
                         string decrypted = CryptoHelper.DecryptFromRoom(encryptedMsg, roomId);
-                        bool isOwn = senderName == CurrentUser.DisplayName;
+                        bool isOwn = senderName == CurrentUser.Username;
                         AddMessageToChat(senderName, decrypted, mskTime, isOwn);
                     }
 
@@ -190,7 +220,7 @@ namespace xam
                         if (chat.RoomId == roomId)
                         {
                             string decrypted = CryptoHelper.DecryptFromRoom(encryptedMsg, roomId);
-                            string preview = senderName == CurrentUser.DisplayName ? "Вы: " : "";
+                            string preview = senderName == CurrentUser.Username ? "Вы: " : "";
                             preview += decrypted;
                             if (preview.Length > 30) preview = preview.Substring(0, 30) + "...";
                             chat.LastMessage = preview;
@@ -208,7 +238,6 @@ namespace xam
                 {
                     foreach (var chat in _myChats)
                     {
-                        // Ищем по Username 
                         if (chat.Username == username)
                         {
                             chat.DisplayName = newNickname;
@@ -260,7 +289,6 @@ namespace xam
                             if (json.TryGetProperty("lastMessageTime", out var timeProp))
                                 DateTime.TryParse(timeProp.GetString(), out lastTime);
 
-                            // Получаем Username собеседника 
                             string otherUsername = null;
                             if (json.TryGetProperty("otherUsername", out var uProp) && uProp.ValueKind == System.Text.Json.JsonValueKind.String)
                                 otherUsername = uProp.GetString();
@@ -313,7 +341,7 @@ namespace xam
                     this.Invoke((Action)(() =>
                     {
                         if (roomId == currentRoomId)
-                            AddFileToChat(senderName, fileName, fileSize, sentAt.AddHours(3), senderName == CurrentUser.DisplayName, fileId);
+                            AddFileToChat(senderName, fileName, fileSize, sentAt.AddHours(3), senderName == CurrentUser.Username, fileId);
                     }));
                 });
 
@@ -322,6 +350,7 @@ namespace xam
                 this.Invoke((Action)(() =>
                 {
                     foreach (var chat in _myChats)
+
                         if (chat.Username == username || (chat.Username == null && chat.RoomName == username))
                         {
                             chat.AvatarData = encryptedData;
@@ -376,6 +405,26 @@ namespace xam
             }
         }
 
+        public void RefreshChatBubbles()
+        {
+            if (chatPanel == null) return;
+            foreach (Control wrapper in chatPanel.Controls)
+            {
+                foreach (Control ctrl in wrapper.Controls)
+                {
+                    if (ctrl is CuoreUI.Controls.cuiPanel bubble)
+                    {
+                        bool isOwn = bubble.Location.X > (chatPanel.Width / 2);
+
+                        bubble.PanelColor = isOwn
+                            ? ThemePalette.OwnMessageColor
+                            : ThemePalette.OtherMessageColor;
+                    }
+                }
+            }
+            chatPanel.Refresh();
+        }
+
         private async void SendBotton_Click_1(object sender, EventArgs e)
         {
             if (string.IsNullOrWhiteSpace(Messenge.Content)) return;
@@ -409,7 +458,7 @@ namespace xam
 
             try
             {
-                await hubConnection.InvokeAsync("SendMessageToRoom", currentRoomId, CurrentUser.DisplayName, encrypted);
+                await hubConnection.InvokeAsync("SendMessageToRoom", currentRoomId, CurrentUser.Username, encrypted);
                 Debug.WriteLine($"✅ Сообщение отправлено на сервер");
                 Messenge.Content = "";
             }
@@ -430,7 +479,56 @@ namespace xam
             try { await hubConnection.InvokeAsync("SearchUsers", query); } catch { }
         }
 
-        private void SettingButton_Click(object sender, EventArgs e) => WindowManager.SwitchForms(this, new settings(hubConnection));
+        public async Task ReconnectAsync()
+        {
+            if (_isReconnecting) return; 
+            _isReconnecting = true;
+
+            try
+            {
+                if (hubConnection != null)
+                {
+                    if (hubConnection.State != HubConnectionState.Disconnected)
+                        await hubConnection.StopAsync();
+
+                    await hubConnection.DisposeAsync();
+                    hubConnection = null; 
+                }
+                _myChats.Clear();
+                chatPanel.Controls.Clear();
+                currentRoomId = "general";
+                currentRoomName = "Общий чат";
+                ChatName.Content = "Общий чат";
+                CurrentChatAvatar.Content = Properties.Resources.no_avatar;
+                ShowMyChats();
+                await ConnectToServer();
+
+                await Toast.ShowAsync(this, "Переподключено");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка переподключения: {ex.Message}", "Внимание", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                _isReconnecting = false;
+            }
+        }
+
+        private void SettingButton_Click(object sender, EventArgs e)
+        {
+            var settingsForm = new settings(hubConnection);
+
+            settingsForm.FormClosed += async (s, args) =>
+            {
+                if (settingsForm.ConnectionSettingsChanged)
+                {
+                    await ReconnectAsync();
+                }
+            };
+
+            WindowManager.SwitchForms(this, settingsForm);
+        }
 
         private void AddFileToChat(string sender, string fileName, long fileSize, DateTime time, bool isOwn, int fileId = 0)
         {
@@ -468,7 +566,7 @@ namespace xam
                     if (user.Username == CurrentUser.Username) continue;
                     bool hasChat = _myChats.Any(c => c.Username == user.Username);
                     if (!hasChat)
-                        combinedResults.Add(new SearchResultItem { Type = "user", UserData = user, DisplayText = $"➕ {user.Nickname ?? user.Username} (@{user.Username}) {(user.IsOnline ? "🟢" : "⚫")}" });
+                        combinedResults.Add(new SearchResultItem { Type = "user", UserData = user, DisplayText = $"➕ {user.Nickname ?? user.Username} (@{user.Username}) {(user.IsOnline ? "🟢" : "")}" });
                 }
                 _searchResults = combinedResults;
                 chatListBox1.DataSource = null;
@@ -500,7 +598,6 @@ namespace xam
                     }
                 }
 
-                // ТОЛЬКО создатель генерирует ключ для комнаты
                 if (isCreator && !CryptoHelper.HasKey(roomId))
                 {
                     var keys = CryptoHelper.GenerateRoomKey();
@@ -551,7 +648,7 @@ namespace xam
                 byte[] encryptedData = CryptoHelper.EncryptFile(fileData, currentRoomId);
                 int chunkSize = 256 * 1024;
                 int totalChunks = (int)Math.Ceiling((double)encryptedData.Length / chunkSize);
-                int fileId = await hubConnection.InvokeAsync<int>("StartFileUpload", currentRoomId, CurrentUser.DisplayName, fileName, contentType, fileSize, totalChunks);
+                int fileId = await hubConnection.InvokeAsync<int>("StartFileUpload", currentRoomId, CurrentUser.Username, fileName, contentType, fileSize, totalChunks);
                 if (fileId <= 0) { MessageBox.Show("Ошибка: сервер не выделил ID для файла"); return; }
                 for (int i = 0; i < totalChunks; i++)
                 {
@@ -670,8 +767,8 @@ namespace xam
         public class ChatItem
         {
             public string RoomId { get; set; }
-            public string RoomName { get; set; } 
-            public string Username { get; set; }  
+            public string RoomName { get; set; }
+            public string Username { get; set; } 
             public bool IsGroup { get; set; } = true;
             public string Name => DisplayName ?? RoomName;
             public string LastMessage { get; set; } = "";
@@ -689,7 +786,7 @@ namespace xam
                     {
                         try
                         {
-                            string decryptTarget = IsGroup ? RoomName : (Username ?? RoomName);
+                            string decryptTarget = IsGroup ? RoomName : Username;
                             return CryptoHelper.ByteArrayToImage(CryptoHelper.DecryptAvatar(AvatarData, decryptTarget));
                         }
                         catch (Exception ex) { Debug.WriteLine($"[Avatar] ERROR: {ex.Message}"); }

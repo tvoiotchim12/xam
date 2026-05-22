@@ -30,6 +30,7 @@
         {
             this.panelMain = new CuoreUI.Controls.cuiPanel();
             this.cuiPanel4 = new CuoreUI.Controls.cuiPanel();
+            this.ChatName = new CuoreUI.Controls.cuiLabel();
             this.CurrentChatAvatar = new CuoreUI.Controls.cuiPictureBox();
             this.cuiPanel2 = new CuoreUI.Controls.cuiPanel();
             this.chatPanel = new System.Windows.Forms.FlowLayoutPanel();
@@ -37,7 +38,6 @@
             this.Messenge = new CuoreUI.Controls.cuiTextBox();
             this.PinMediaButton = new CuoreUI.Controls.cuiButton();
             this.chatListPanel = new CuoreUI.Controls.cuiPanel();
-            this.chatListBox1 = new CuoreUI.Controls.ChatListBox();
             this.cuiPanel3 = new CuoreUI.Controls.cuiPanel();
             this.flowChats = new System.Windows.Forms.FlowLayoutPanel();
             this.Search = new CuoreUI.Controls.cuiTextBox();
@@ -45,7 +45,7 @@
             this.panelTitleBar = new CuoreUI.Controls.cuiPanel();
             this.btnClose = new CuoreUI.Controls.cuiButton();
             this.btnMinimize = new CuoreUI.Controls.cuiButton();
-            this.ChatName = new CuoreUI.Controls.cuiLabel();
+            this.chatListBox1 = new CuoreUI.Controls.ChatListBox();
             this.panelMain.SuspendLayout();
             this.cuiPanel4.SuspendLayout();
             this.cuiPanel2.SuspendLayout();
@@ -78,10 +78,22 @@
             this.cuiPanel4.Name = "cuiPanel4";
             this.cuiPanel4.OutlineThickness = 1F;
             this.cuiPanel4.PanelColor = System.Drawing.Color.SlateBlue;
-            this.cuiPanel4.PanelOutlineColor = System.Drawing.Color.MediumSlateBlue;
+            this.cuiPanel4.PanelOutlineColor = System.Drawing.Color.Transparent;
             this.cuiPanel4.Rounding = new System.Windows.Forms.Padding(8, 0, 0, 8);
-            this.cuiPanel4.Size = new System.Drawing.Size(760, 46);
+            this.cuiPanel4.Size = new System.Drawing.Size(760, 45);
             this.cuiPanel4.TabIndex = 9;
+            // 
+            // ChatName
+            // 
+            this.ChatName.Content = "Общий\\ чат";
+            this.ChatName.Font = new System.Drawing.Font("Segoe UI", 15.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
+            this.ChatName.ForeColor = System.Drawing.Color.White;
+            this.ChatName.HorizontalAlignment = System.Drawing.StringAlignment.Near;
+            this.ChatName.Location = new System.Drawing.Point(71, 7);
+            this.ChatName.Name = "ChatName";
+            this.ChatName.Size = new System.Drawing.Size(197, 30);
+            this.ChatName.TabIndex = 2;
+            this.ChatName.VerticalAlignment = System.Drawing.StringAlignment.Near;
             // 
             // CurrentChatAvatar
             // 
@@ -108,7 +120,7 @@
             this.cuiPanel2.OutlineThickness = 1F;
             this.cuiPanel2.PanelColor = System.Drawing.Color.SlateBlue;
             this.cuiPanel2.PanelOutlineColor = System.Drawing.Color.FromArgb(((int)(((byte)(64)))), ((int)(((byte)(128)))), ((int)(((byte)(128)))), ((int)(((byte)(128)))));
-            this.cuiPanel2.Rounding = new System.Windows.Forms.Padding(8, 8, 0, 8);
+            this.cuiPanel2.Rounding = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.cuiPanel2.Size = new System.Drawing.Size(757, 549);
             this.cuiPanel2.TabIndex = 7;
             // 
@@ -117,9 +129,9 @@
             this.chatPanel.AutoScroll = true;
             this.chatPanel.BackColor = System.Drawing.Color.DarkSlateBlue;
             this.chatPanel.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
-            this.chatPanel.Location = new System.Drawing.Point(0, -2);
+            this.chatPanel.Location = new System.Drawing.Point(0, 0);
             this.chatPanel.Name = "chatPanel";
-            this.chatPanel.Size = new System.Drawing.Size(778, 512);
+            this.chatPanel.Size = new System.Drawing.Size(778, 510);
             this.chatPanel.TabIndex = 4;
             this.chatPanel.WrapContents = false;
             // 
@@ -246,30 +258,6 @@
             this.chatListPanel.Size = new System.Drawing.Size(257, 547);
             this.chatListPanel.TabIndex = 0;
             // 
-            // chatListBox1
-            // 
-            this.chatListBox1.AvatarMember = "Avatar";
-            this.chatListBox1.AvatarSize = 48;
-            this.chatListBox1.BackColor = System.Drawing.Color.SlateBlue;
-            this.chatListBox1.BorderStyle = System.Windows.Forms.BorderStyle.None;
-            this.chatListBox1.DisplayMember = "Name";
-            this.chatListBox1.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawVariable;
-            this.chatListBox1.ForeColor = System.Drawing.Color.White;
-            this.chatListBox1.FormattingEnabled = true;
-            this.chatListBox1.HasUnreadMember = "HasUnreadMessages";
-            this.chatListBox1.HoverItemColor = System.Drawing.Color.DarkSlateBlue;
-            this.chatListBox1.IntegralHeight = false;
-            this.chatListBox1.LastMessageMember = "LastMessage";
-            this.chatListBox1.Location = new System.Drawing.Point(0, 0);
-            this.chatListBox1.Name = "chatListBox1";
-            this.chatListBox1.OnlineMember = "IsOnline";
-            this.chatListBox1.SelectedItemColor = System.Drawing.Color.DarkSlateBlue;
-            this.chatListBox1.Size = new System.Drawing.Size(253, 547);
-            this.chatListBox1.TabIndex = 0;
-            this.chatListBox1.TimeMember = "LastMessageTime";
-            this.chatListBox1.UnreadBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(120)))), ((int)(((byte)(215)))));
-            this.chatListBox1.UnreadCountMember = "UnreadCount";
-            // 
             // cuiPanel3
             // 
             this.cuiPanel3.BackColor = System.Drawing.Color.Transparent;
@@ -280,9 +268,9 @@
             this.cuiPanel3.Name = "cuiPanel3";
             this.cuiPanel3.OutlineThickness = 1F;
             this.cuiPanel3.PanelColor = System.Drawing.Color.SlateBlue;
-            this.cuiPanel3.PanelOutlineColor = System.Drawing.Color.DarkSlateBlue;
+            this.cuiPanel3.PanelOutlineColor = System.Drawing.Color.Transparent;
             this.cuiPanel3.Rounding = new System.Windows.Forms.Padding(0, 8, 8, 0);
-            this.cuiPanel3.Size = new System.Drawing.Size(253, 47);
+            this.cuiPanel3.Size = new System.Drawing.Size(257, 48);
             this.cuiPanel3.TabIndex = 5;
             // 
             // flowChats
@@ -375,8 +363,8 @@
             this.panelTitleBar.Name = "panelTitleBar";
             this.panelTitleBar.OutlineThickness = 1F;
             this.panelTitleBar.PanelColor = System.Drawing.Color.DarkSlateBlue;
-            this.panelTitleBar.PanelOutlineColor = System.Drawing.Color.FromArgb(((int)(((byte)(64)))), ((int)(((byte)(128)))), ((int)(((byte)(128)))), ((int)(((byte)(128)))));
-            this.panelTitleBar.Rounding = new System.Windows.Forms.Padding(8);
+            this.panelTitleBar.PanelOutlineColor = System.Drawing.Color.Transparent;
+            this.panelTitleBar.Rounding = new System.Windows.Forms.Padding(0);
             this.panelTitleBar.Size = new System.Drawing.Size(1013, 24);
             this.panelTitleBar.TabIndex = 6;
             // 
@@ -456,22 +444,35 @@
             this.btnMinimize.TextPadding = 12;
             this.btnMinimize.TextSpacing = 2;
             // 
-            // ChatName
+            // chatListBox1
             // 
-            this.ChatName.Content = "Общий\\ чат";
-            this.ChatName.Font = new System.Drawing.Font("Segoe UI", 15.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-            this.ChatName.ForeColor = System.Drawing.Color.White;
-            this.ChatName.HorizontalAlignment = System.Drawing.StringAlignment.Near;
-            this.ChatName.Location = new System.Drawing.Point(71, 7);
-            this.ChatName.Name = "ChatName";
-            this.ChatName.Size = new System.Drawing.Size(197, 30);
-            this.ChatName.TabIndex = 2;
-            this.ChatName.VerticalAlignment = System.Drawing.StringAlignment.Near;
+            this.chatListBox1.AvatarMember = "Avatar";
+            this.chatListBox1.AvatarSize = 48;
+            this.chatListBox1.BackColor = System.Drawing.Color.SlateBlue;
+            this.chatListBox1.BorderStyle = System.Windows.Forms.BorderStyle.None;
+            this.chatListBox1.DisplayMember = "Name";
+            this.chatListBox1.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawVariable;
+            this.chatListBox1.ForeColor = System.Drawing.Color.White;
+            this.chatListBox1.FormattingEnabled = true;
+            this.chatListBox1.HasUnreadMember = "HasUnreadMessages";
+            this.chatListBox1.HoverItemColor = System.Drawing.Color.DarkSlateBlue;
+            this.chatListBox1.IntegralHeight = false;
+            this.chatListBox1.LastMessageMember = "LastMessage";
+            this.chatListBox1.Location = new System.Drawing.Point(0, 0);
+            this.chatListBox1.Name = "chatListBox1";
+            this.chatListBox1.OnlineMember = "IsOnline";
+            this.chatListBox1.SelectedItemColor = System.Drawing.Color.DarkSlateBlue;
+            this.chatListBox1.Size = new System.Drawing.Size(253, 547);
+            this.chatListBox1.TabIndex = 0;
+            this.chatListBox1.TimeMember = "LastMessageTime";
+            this.chatListBox1.UnreadBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(120)))), ((int)(((byte)(215)))));
+            this.chatListBox1.UnreadCountMember = "UnreadCount";
             // 
             // main
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            this.BackColor = System.Drawing.Color.SlateBlue;
             this.ClientSize = new System.Drawing.Size(1008, 613);
             this.Controls.Add(this.panelTitleBar);
             this.Controls.Add(this.panelMain);

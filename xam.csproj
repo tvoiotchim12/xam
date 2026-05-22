@@ -184,6 +184,12 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="AppData.cs" />
+    <Compile Include="AppearanceControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="AppearanceControl.Designer.cs">
+      <DependentUpon>AppearanceControl.cs</DependentUpon>
+    </Compile>
     <Compile Include="ChatListBox.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -232,8 +238,15 @@
     <Compile Include="AvatarControl.Designer.cs">
       <DependentUpon>AvatarControl.cs</DependentUpon>
     </Compile>
+    <Compile Include="ThemePalette.cs" />
     <Compile Include="Toast.cs" />
     <Compile Include="WindowManager.cs" />
+    <Compile Include="СolorWheelDialog.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <EmbeddedResource Include="AppearanceControl.resx">
+      <DependentUpon>AppearanceControl.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="ConnectionControl.resx">
       <DependentUpon>ConnectionControl.cs</DependentUpon>
     </EmbeddedResource>

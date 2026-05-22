@@ -12,10 +12,13 @@ namespace xam
         private HubConnection _hubConnection;
         private AvatarControl _avatarControl;
         private ConnectionControl _connectionControl;
+        private AppearanceControl _appearanceControl;
         private Control _currentControl;
+        public bool ConnectionSettingsChanged { get; private set; } = false;
 
         public settings(HubConnection hubConnection)
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             this.FormBorderStyle = FormBorderStyle.None;
 
@@ -55,8 +58,32 @@ namespace xam
             SettingPanel.Controls.Add(_connectionControl);
             _connectionControl.Visible = false;
 
+            _connectionControl.SettingsSaved += () =>
+            {
+                ConnectionSettingsChanged = true;
+                this.Close();
+            };
+
+            _appearanceControl = new AppearanceControl();
+            _appearanceControl.Location = new Point(0, 0);
+            SettingPanel.Controls.Add(_appearanceControl);
+            _appearanceControl.Visible = false;
+            
             SettingList.SelectedIndex = 0;
             _avatarControl.LoadAvatar();
+        }
+
+        private void settings_Load(object sender, EventArgs e)
+        {
+            if (ThemePalette.HasCustomTheme)
+            {
+                this.ApplyTheme();
+            }
+
+            if (!string.IsNullOrEmpty(Properties.Settings.Default.AppFontName))
+            {
+                ThemePalette.ApplyGlobalFont(Properties.Settings.Default.AppFontName, 9f);
+            }
         }
 
         private void SettingList_SelectedIndexChanged(object sender, EventArgs e)
@@ -76,6 +103,11 @@ namespace xam
                     if (_connectionControl != null)
                         _connectionControl.Visible = true;
                     _currentControl = _connectionControl;
+                    break;
+                case 2:
+                    if (_appearanceControl != null)
+                        _appearanceControl.Visible = true;
+                    _currentControl = _appearanceControl;
                     break;
 
             }

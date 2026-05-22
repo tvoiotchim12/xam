@@ -34,7 +34,14 @@ namespace xam
             this.AutoSize = false;
             this.Padding = new Padding(8);
             this.Margin = new Padding(5);
-            this.PanelColor = isOwnMessage ? Color.SlateBlue : Color.MediumSlateBlue;
+            if (ThemePalette.HasCustomTheme)
+            {
+                this.PanelColor = isOwnMessage ? ThemePalette.OwnMessageColor : ThemePalette.OtherMessageColor;
+            }
+            else
+            {
+                this.PanelColor = isOwnMessage ? Color.SlateBlue : Color.MediumSlateBlue;
+            }
             this.Rounding = new Padding(8, 8, 8, 8);
             this.Cursor = Cursors.Hand;
 
